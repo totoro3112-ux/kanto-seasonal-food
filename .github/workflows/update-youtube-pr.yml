@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "0 0 1 * *"
   workflow_dispatch:
+    inputs:
+      max_items:
+        description: "処理する食材の最大件数（空なら全件）"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -19,6 +25,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -28,6 +36,7 @@ jobs:
       - name: Search and update YouTube IDs
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          MAX_ITEMS: ${{ github.event.inputs.max_items }}
         run: node scripts/update-youtube-ids.mjs
 
       - name: Create or update Pull Request
@@ -63,10 +72,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+          git fetch origin main
+          git fetch origin "$BRANCH" || echo "リモートに ${BRANCH} はまだありません。"
+
           git checkout -B "$BRANCH"
           git add "${FOODS_FILES[@]}"
           git commit -m "chore: YouTube動画IDを更新（${YEAR_MONTH}）"
-          git push -u origin "$BRANCH"
+          git push --force-with-lease -u origin "$BRANCH"
 
           EXISTING_PR="$(gh pr list --base main --head "$BRANCH" --json number --jq '.[0].number // empty')"
 
