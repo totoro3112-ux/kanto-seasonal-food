@@ -34,7 +34,7 @@ export const foods: Food[] = [
     description:
       "埼玉県深谷市の冬ねぎ。軟白栽培で甘みとやわらかさがあり、鍋やすき焼きの定番です。",
     image: "/images/fukaya-negi.png",
-    youtubeId: "dIVWvWVZ3kI",
+    youtubeId: "LcjRYUi10ng",
   },
   {
     id: "tochiotome",
