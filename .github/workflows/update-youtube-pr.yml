@@ -1,0 +1,78 @@
+name: Update YouTube IDs
+
+on:
+  schedule:
+    - cron: "0 0 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-youtube-ids
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Search and update YouTube IDs
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: node scripts/update-youtube-ids.mjs
+
+      - name: Create or update Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          FOODS_FILES=()
+          if [ -f src/data/foods.ts ]; then
+            FOODS_FILES+=(src/data/foods.ts)
+          fi
+          if [ -f data/foods.ts ]; then
+            FOODS_FILES+=(data/foods.ts)
+          fi
+
+          if git diff --quiet -- "${FOODS_FILES[@]}"; then
+            echo "youtubeId の差分がないため PR は作成しません。"
+            exit 0
+          fi
+
+          YEAR_MONTH="$(date -u +%Y-%m)"
+          BRANCH="chore/update-youtube-ids-${YEAR_MONTH}"
+          TITLE="chore: YouTube動画IDを更新（${YEAR_MONTH}）"
+          BODY_FILE="$(mktemp)"
+
+          node -e '
+            const fs = require("node:fs");
+            const summary = JSON.parse(fs.readFileSync("youtube-update-summary.json", "utf8"));
+            fs.writeFileSync(process.argv[1], summary.prBody);
+          ' "$BODY_FILE"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$BRANCH"
+          git add "${FOODS_FILES[@]}"
+          git commit -m "chore: YouTube動画IDを更新（${YEAR_MONTH}）"
+          git push -u origin "$BRANCH"
+
+          EXISTING_PR="$(gh pr list --base main --head "$BRANCH" --json number --jq '.[0].number // empty')"
+
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "$TITLE" --body-file "$BODY_FILE"
+            echo "既存 PR #${EXISTING_PR} を更新しました。"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$BODY_FILE"
+          fi
