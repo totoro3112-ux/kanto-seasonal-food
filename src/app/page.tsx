@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   filterFoods,
   getCurrentMonth,
@@ -35,6 +35,7 @@ export default function HomePage() {
   >("all");
   const [selectedPrefecture, setSelectedPrefecture] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedFood, setSelectedFood] = useState<Food | null>(null);
 
   const items = useMemo(
     () =>
@@ -209,10 +210,21 @@ export default function HomePage() {
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((food) => (
-            <FoodCard key={food.id} food={food} />
+            <FoodCard
+              key={food.id}
+              food={food}
+              onSelect={setSelectedFood}
+            />
           ))}
         </div>
       )}
+
+      {selectedFood ? (
+        <FoodDetailModal
+          food={selectedFood}
+          onClose={() => setSelectedFood(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -269,13 +281,39 @@ function FoodThumb({ src, alt }: { src: string; alt: string }) {
   );
 }
 
-function FoodCard({ food }: { food: Food }) {
+function getFoodImageSrc(food: Food): string | null {
+  const path = food.imagePath ?? food.image;
+  return path ? path : null;
+}
+
+function FoodCard({
+  food,
+  onSelect,
+}: {
+  food: Food;
+  onSelect: (food: Food) => void;
+}) {
   const isVegetable = food.category === "vegetable";
+  const imageSrc = getFoodImageSrc(food);
 
   return (
-    <article className="flex flex-col rounded-2xl border border-orange-100 bg-white p-5 shadow-sm shadow-orange-950/5 transition hover:-translate-y-0.5 hover:shadow-md">
+    <article>
+      <button
+        type="button"
+        onClick={() => onSelect(food)}
+        className="flex h-full w-full cursor-pointer flex-col rounded-2xl border border-orange-100 bg-white p-5 text-left shadow-sm shadow-orange-950/5 transition hover:-translate-y-1 hover:border-emerald-400 hover:shadow-lg"
+      >
       <div className="flex items-start justify-between gap-3">
-        <FoodThumb src={food.image} alt={food.name} />
+        {imageSrc ? (
+          <FoodThumb src={imageSrc} alt={food.name} />
+        ) : (
+          <span
+            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-50 to-orange-50 text-3xl"
+            aria-hidden
+          >
+            {food.imageEmoji ?? "🍽️"}
+          </span>
+        )}
         <span
           className={`rounded-full px-2.5 py-1 text-xs font-medium ${
             isVegetable
@@ -303,6 +341,132 @@ function FoodCard({ food }: { food: Food }) {
           </span>
         ))}
       </div>
+      </button>
     </article>
+  );
+}
+
+function FoodDetailModal({
+  food,
+  onClose,
+}: {
+  food: Food;
+  onClose: () => void;
+}) {
+  const isVegetable = food.category === "vegetable";
+  const imageSrc = getFoodImageSrc(food);
+  const titleId = `food-dialog-${food.id}`;
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-4 right-4 z-20 rounded-full bg-white/90 p-2 text-stone-500 shadow-sm hover:bg-white hover:text-stone-700"
+          aria-label="詳細を閉じる"
+        >
+          <ClearIcon />
+        </button>
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-6">
+        {imageSrc ? (
+          <div className="relative mb-5 aspect-[4/3] overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-50 to-orange-50">
+            <Image
+              src={imageSrc}
+              alt={food.name}
+              fill
+              sizes="(max-width: 512px) 100vw, 512px"
+              className="object-cover"
+            />
+          </div>
+        ) : (
+          <div className="mb-5 flex aspect-[4/3] items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-50 to-orange-50 text-7xl">
+            {food.imageEmoji ?? "🍽️"}
+          </div>
+        )}
+
+        <div className="flex items-start justify-between gap-3 pr-8">
+          <h2 id={titleId} className="font-serif text-3xl text-stone-900">
+            {food.name}
+          </h2>
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
+              isVegetable
+                ? "bg-emerald-50 text-emerald-800"
+                : "bg-orange-50 text-orange-800"
+            }`}
+          >
+            {isVegetable ? "野菜" : "果物"}
+          </span>
+        </div>
+
+        <p className="mt-3 text-sm font-medium text-emerald-800">
+          主な産地：{food.prefectures.join("・")}
+        </p>
+
+        <div className="mt-5">
+          <p className="mb-2 text-xs font-medium text-stone-500">旬カレンダー</p>
+          <div className="grid grid-cols-6 gap-2">
+            {MONTHS.map((month) => {
+              const inSeason = food.months.includes(month);
+              return (
+                <span
+                  key={month}
+                  className={`rounded-full px-2 py-1 text-center text-xs font-medium ${
+                    inSeason
+                      ? "bg-emerald-700 text-white"
+                      : "bg-stone-100 text-stone-400"
+                  }`}
+                >
+                  {month}月
+                </span>
+              );
+            })}
+          </div>
+        </div>
+
+        <p className="mt-5 text-sm leading-7 text-stone-600">{food.description}</p>
+
+        {food.youtubeId ? (
+          <div className="mt-5 aspect-video w-full overflow-hidden rounded-xl">
+            <iframe
+              src={`https://www.youtube.com/embed/${food.youtubeId}`}
+              title={`${food.name} の関連動画`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          </div>
+        ) : null}
+        </div>
+      </div>
+    </div>
   );
 }
