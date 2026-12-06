@@ -261,7 +261,55 @@ async function youtubeGet(pathname, params) {
   return payload;
 }
 
-async function findLatestEmbeddableVideoId(apiKey, query, publishedAfter) {
+function youtubeWatchUrl(videoId) {
+  return `https://www.youtube.com/watch?v=${videoId}`;
+}
+
+function escapeMarkdownTableCell(text) {
+  return String(text)
+    .replace(/\r\n|\r|\n/g, " ")
+    .replace(/\|/g, "\\|")
+    .replace(/\[/g, "\\[")
+    .replace(/\]/g, "\\]");
+}
+
+function markdownVideoLink(title, videoId) {
+  if (!videoId) {
+    return "（未設定）";
+  }
+
+  const label = escapeMarkdownTableCell(title || videoId);
+  return `[${label}](${youtubeWatchUrl(videoId)})`;
+}
+
+async function fetchVideoTitles(apiKey, videoIds) {
+  const uniqueIds = [...new Set(videoIds.filter(Boolean))];
+  const titles = new Map();
+
+  for (let offset = 0; offset < uniqueIds.length; offset += 50) {
+    const chunk = uniqueIds.slice(offset, offset + 50);
+    const result = await youtubeGet("videos", {
+      part: "snippet",
+      id: chunk.join(","),
+      key: apiKey,
+    });
+
+    for (const item of result.items ?? []) {
+      const title = item?.snippet?.title;
+      if (item?.id) {
+        titles.set(item.id, typeof title === "string" && title ? title : item.id);
+      }
+    }
+
+    if (offset + 50 < uniqueIds.length) {
+      await delay(REQUEST_DELAY_MS);
+    }
+  }
+
+  return titles;
+}
+
+async function findLatestEmbeddableVideo(apiKey, query, publishedAfter) {
   const searchResult = await youtubeGet("search", {
     part: "snippet",
     type: "video",
@@ -272,30 +320,46 @@ async function findLatestEmbeddableVideoId(apiKey, query, publishedAfter) {
     key: apiKey,
   });
 
-  const videoIds = (searchResult.items ?? [])
-    .map((item) => item?.id?.videoId)
-    .filter((videoId) => typeof videoId === "string" && videoId.length > 0);
+  const searchItems = (searchResult.items ?? [])
+    .map((item) => ({
+      videoId: item?.id?.videoId,
+      title: item?.snippet?.title,
+    }))
+    .filter((item) => typeof item.videoId === "string" && item.videoId.length > 0);
 
-  if (videoIds.length === 0) {
+  if (searchItems.length === 0) {
     return null;
   }
 
   await delay(REQUEST_DELAY_MS);
 
+  const videoIds = searchItems.map((item) => item.videoId);
   const videosResult = await youtubeGet("videos", {
-    part: "status",
+    part: "status,snippet",
     id: videoIds.join(","),
     key: apiKey,
   });
 
-  const allowed = new Map(
-    (videosResult.items ?? []).map((item) => [item.id, item.status ?? {}]),
+  const details = new Map(
+    (videosResult.items ?? []).map((item) => [
+      item.id,
+      {
+        status: item.status ?? {},
+        title: item.snippet?.title,
+      },
+    ]),
   );
 
-  for (const videoId of videoIds) {
-    const status = allowed.get(videoId);
-    if (status?.embeddable === true && status?.privacyStatus === "public") {
-      return videoId;
+  for (const searchItem of searchItems) {
+    const detail = details.get(searchItem.videoId);
+    if (
+      detail?.status?.embeddable === true &&
+      detail?.status?.privacyStatus === "public"
+    ) {
+      return {
+        id: searchItem.videoId,
+        title: detail.title || searchItem.title || searchItem.videoId,
+      };
     }
   }
 
@@ -307,7 +371,13 @@ function buildPrBody(summary) {
     .filter((change) => change.updated)
     .map(
       (change) =>
-        `| \`${change.id}\` | ${change.name} | ${change.previousYoutubeId ?? "（未設定）"} | ${change.youtubeId} |`,
+        `| \`${change.id}\` | ${escapeMarkdownTableCell(change.name)} | ${markdownVideoLink(
+          change.oldTitle,
+          change.oldId ?? change.previousYoutubeId,
+        )} | ${markdownVideoLink(
+          change.newTitle,
+          change.newId ?? change.youtubeId,
+        )} |`,
     )
     .join("\n");
 
@@ -333,7 +403,7 @@ function buildPrBody(summary) {
     "",
     "## Changes",
     "",
-    "| id | 食材名 | 変更前 | 変更後 |",
+    "| id | 食材名 | 変更前（動画リンク） | 変更後（動画リンク） |",
     "| --- | --- | --- | --- |",
     rows || "| — | — | — | — |",
     "",
@@ -369,10 +439,10 @@ async function main() {
   let quotaExceeded = false;
 
   for (const [index, food] of targetFoods.entries()) {
-    let foundId;
+    let foundVideo = null;
 
     try {
-      foundId = await findLatestEmbeddableVideoId(
+      foundVideo = await findLatestEmbeddableVideo(
         apiKey,
         buildSearchQuery(food),
         publishedAfter,
@@ -416,6 +486,8 @@ async function main() {
       continue;
     }
 
+    const foundId = foundVideo?.id ?? null;
+
     if (!foundId || foundId === food.youtubeId) {
       changes.push({
         id: food.id,
@@ -438,6 +510,12 @@ async function main() {
         name: food.name,
         previousYoutubeId: food.youtubeId ?? null,
         youtubeId: foundId,
+        oldId: food.youtubeId ?? null,
+        newId: foundId,
+        oldTitle: food.youtubeId ?? null,
+        newTitle: foundVideo.title || foundId,
+        oldUrl: food.youtubeId ? youtubeWatchUrl(food.youtubeId) : null,
+        newUrl: youtubeWatchUrl(foundId),
         updated: true,
         reason: "updated",
       });
@@ -445,6 +523,45 @@ async function main() {
 
     if (index < targetFoods.length - 1) {
       await delay(REQUEST_DELAY_MS);
+    }
+  }
+
+  const updatedChanges = changes.filter((change) => change.updated);
+  const oldIds = updatedChanges
+    .map((change) => change.oldId ?? change.previousYoutubeId)
+    .filter(Boolean);
+
+  if (oldIds.length > 0 && !quotaExceeded) {
+    try {
+      await delay(REQUEST_DELAY_MS);
+      const oldTitles = await fetchVideoTitles(apiKey, oldIds);
+      for (const change of updatedChanges) {
+        const oldId = change.oldId ?? change.previousYoutubeId;
+        if (!oldId) {
+          continue;
+        }
+        change.oldTitle = oldTitles.get(oldId) ?? oldId;
+        change.oldUrl = youtubeWatchUrl(oldId);
+      }
+    } catch (error) {
+      if (isQuotaExceededError(error)) {
+        quotaExceeded = true;
+        console.warn(
+          "変更前タイトル取得中にクォータ超過となったため、取得できない旧タイトルは動画IDで代替します。",
+        );
+      } else {
+        console.warn(
+          `変更前タイトルの取得をスキップします: ${
+            error instanceof Error ? error.message : error
+          }`,
+        );
+      }
+      for (const change of updatedChanges) {
+        const oldId = change.oldId ?? change.previousYoutubeId;
+        if (oldId && (!change.oldTitle || change.oldTitle === oldId)) {
+          change.oldTitle = oldId;
+        }
+      }
     }
   }
 

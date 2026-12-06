@@ -66,7 +66,64 @@ jobs:
           node -e '
             const fs = require("node:fs");
             const summary = JSON.parse(fs.readFileSync("youtube-update-summary.json", "utf8"));
-            fs.writeFileSync(process.argv[1], summary.prBody);
+
+            function escapeCell(text) {
+              return String(text ?? "")
+                .replace(/\r\n|\r|\n/g, " ")
+                .replace(/\|/g, "\\|")
+                .replace(/\[/g, "\\[")
+                .replace(/\]/g, "\\]");
+            }
+
+            function videoLink(title, videoId) {
+              if (!videoId) {
+                return "（未設定）";
+              }
+              const label = escapeCell(title || videoId);
+              return `[${label}](https://www.youtube.com/watch?v=${videoId})`;
+            }
+
+            const rows = (summary.changes ?? [])
+              .filter((change) => change.updated)
+              .map((change) => {
+                const oldId = change.oldId ?? change.previousYoutubeId ?? null;
+                const newId = change.newId ?? change.youtubeId ?? null;
+                return `| \`${change.id}\` | ${escapeCell(change.name)} | ${videoLink(change.oldTitle, oldId)} | ${videoLink(change.newTitle, newId)} |`;
+              })
+              .join("\n");
+
+            const limitSuffix = summary.limit == null ? "" : `（limit=${summary.limit}）`;
+            const lines = [
+              "## Summary",
+              "",
+              "直近45日以内の埋め込み可能な公開動画で `youtubeId` を更新しました。",
+              "",
+              `- 更新件数: ${summary.updatedCount}`,
+              `- 維持件数: ${summary.unchangedCount}`,
+              `- 対象件数: ${summary.processedCount}${limitSuffix}`,
+              `- 対象ファイル: \`${summary.foodsFile}\``,
+            ];
+
+            if (summary.quotaExceeded) {
+              lines.push("- 注意: YouTube API のクォータ超過のため、途中で検索を打ち切りました。");
+            }
+
+            lines.push(
+              "",
+              "## Changes",
+              "",
+              "| id | 食材名 | 変更前（動画リンク） | 変更後（動画リンク） |",
+              "| --- | --- | --- | --- |",
+              rows || "| — | — | — | — |",
+              "",
+              "## Test plan",
+              "",
+              "- [ ] 更新した食材の詳細モーダルで新しい YouTube 埋め込みが再生できる",
+              "- [ ] 更新されなかった食材の既存 `youtubeId` が残っている",
+              "",
+            );
+
+            fs.writeFileSync(process.argv[1], lines.join("\n"));
           ' "$BODY_FILE"
 
           git config user.name "github-actions[bot]"
