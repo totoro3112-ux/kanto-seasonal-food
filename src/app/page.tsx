@@ -26,6 +26,26 @@ const PREFECTURE_TABS: { id: string; label: string }[] = [
   })),
 ];
 
+const FAVORITES_STORAGE_KEY = "kanto-seasonal-food-favorites";
+
+function readFavoriteIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+    if (!raw) {
+      return [];
+    }
+
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed.filter((id): id is string => typeof id === "string");
+  } catch {
+    return [];
+  }
+}
+
 export default function HomePage() {
   const [selectedMonth, setSelectedMonth] = useState<number | "all">(
     getCurrentMonth,
@@ -36,23 +56,68 @@ export default function HomePage() {
   const [selectedPrefecture, setSelectedPrefecture] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFood, setSelectedFood] = useState<Food | null>(null);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [favoritesReady, setFavoritesReady] = useState(false);
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
 
-  const items = useMemo(
-    () =>
-      filterFoods({
-        selectedMonth,
-        selectedCategory,
-        selectedPrefecture,
-        searchQuery,
-      }),
-    [selectedMonth, selectedCategory, selectedPrefecture, searchQuery],
-  );
+  useEffect(() => {
+    setFavoriteIds(readFavoriteIds());
+    setFavoritesReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!favoritesReady) {
+      return;
+    }
+
+    window.localStorage.setItem(
+      FAVORITES_STORAGE_KEY,
+      JSON.stringify(favoriteIds),
+    );
+  }, [favoriteIds, favoritesReady]);
+
+  const favoriteIdSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+
+  const items = useMemo(() => {
+    const filtered = filterFoods({
+      selectedMonth,
+      selectedCategory,
+      selectedPrefecture,
+      searchQuery,
+    });
+
+    if (!showFavoritesOnly) {
+      return filtered;
+    }
+
+    return filtered.filter((food) => favoriteIdSet.has(food.id));
+  }, [
+    selectedMonth,
+    selectedCategory,
+    selectedPrefecture,
+    searchQuery,
+    showFavoritesOnly,
+    favoriteIdSet,
+  ]);
+
+  function toggleFavorite(foodId: string) {
+    if (!favoritesReady) {
+      return;
+    }
+
+    setFavoriteIds((current) =>
+      current.includes(foodId)
+        ? current.filter((id) => id !== foodId)
+        : [...current, foodId],
+    );
+  }
 
   function resetFilters() {
     setSelectedMonth(getCurrentMonth());
     setSelectedCategory("all");
     setSelectedPrefecture("all");
     setSearchQuery("");
+    setShowFavoritesOnly(false);
   }
 
   return (
@@ -183,11 +248,33 @@ export default function HomePage() {
             })}
           </div>
         </div>
+
+        <div>
+          <p className="mb-2 text-xs font-medium text-stone-500">お気に入り</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowFavoritesOnly((current) => !current)}
+              aria-pressed={showFavoritesOnly}
+              className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                showFavoritesOnly
+                  ? "bg-amber-500 text-white shadow-sm"
+                  : "bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-amber-50"
+              }`}
+            >
+              お気に入りのみ
+              <span className="ml-1.5 tabular-nums">
+                {favoritesReady ? favoriteIds.length : 0}
+              </span>
+            </button>
+          </div>
+        </div>
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-stone-600">
           {items.length}件の旬食材を表示中
+          {showFavoritesOnly ? "（お気に入り）" : ""}
         </p>
         <button
           type="button"
@@ -204,7 +291,9 @@ export default function HomePage() {
             該当する食材が見つかりませんでした
           </p>
           <p className="mt-2 text-sm text-stone-500">
-            キーワードや月、種類、都県の条件を変えて、もう一度探してみてください。
+            {showFavoritesOnly
+              ? "お気に入りの条件を外すか、キーワードや月、種類、都県を変えて探してみてください。"
+              : "キーワードや月、種類、都県の条件を変えて、もう一度探してみてください。"}
           </p>
         </div>
       ) : (
@@ -213,7 +302,10 @@ export default function HomePage() {
             <FoodCard
               key={food.id}
               food={food}
+              isFavorite={favoriteIdSet.has(food.id)}
+              favoriteReady={favoritesReady}
               onSelect={setSelectedFood}
+              onToggleFavorite={() => toggleFavorite(food.id)}
             />
           ))}
         </div>
@@ -222,7 +314,10 @@ export default function HomePage() {
       {selectedFood ? (
         <FoodDetailModal
           food={selectedFood}
+          isFavorite={favoriteIdSet.has(selectedFood.id)}
+          favoriteReady={favoritesReady}
           onClose={() => setSelectedFood(null)}
+          onToggleFavorite={() => toggleFavorite(selectedFood.id)}
         />
       ) : null}
     </div>
@@ -262,6 +357,60 @@ function ClearIcon() {
   );
 }
 
+function StarIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-5 w-5"
+      aria-hidden
+    >
+      <path d="M12 3.5 14.9 9l6.1.9-4.4 4.3 1 6.1L12 17.8 6.4 20.3l1-6.1L3 9.9 9.1 9 12 3.5Z" />
+    </svg>
+  );
+}
+
+function FavoriteButton({
+  foodName,
+  pressed,
+  disabled,
+  onToggle,
+  className = "",
+}: {
+  foodName: string;
+  pressed: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggle();
+      }}
+      aria-pressed={pressed}
+      aria-label={
+        pressed
+          ? `${foodName}をお気に入りから外す`
+          : `${foodName}をお気に入りに追加`
+      }
+      className={`rounded-full p-2 transition disabled:opacity-50 ${
+        pressed
+          ? "bg-amber-100 text-amber-500 hover:bg-amber-200"
+          : "bg-white/90 text-stone-400 hover:bg-amber-50 hover:text-amber-500"
+      } ${className}`}
+    >
+      <StarIcon filled={pressed} />
+    </button>
+  );
+}
+
 function FoodThumb({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false);
 
@@ -288,50 +437,75 @@ function getFoodImageSrc(food: Food): string | null {
 
 function FoodCard({
   food,
+  isFavorite,
+  favoriteReady,
   onSelect,
+  onToggleFavorite,
 }: {
   food: Food;
+  isFavorite: boolean;
+  favoriteReady: boolean;
   onSelect: (food: Food) => void;
+  onToggleFavorite: () => void;
 }) {
   const isVegetable = food.category === "vegetable";
   const imageSrc = getFoodImageSrc(food);
 
+  const titleId = `food-card-title-${food.id}`;
+
   return (
-    <article>
+    <article className="relative flex h-full flex-col rounded-2xl border border-orange-100 bg-white p-5 shadow-sm shadow-orange-950/5 transition hover:-translate-y-1 hover:border-emerald-400 hover:shadow-lg">
       <button
         type="button"
         onClick={() => onSelect(food)}
-        className="flex h-full w-full cursor-pointer flex-col rounded-2xl border border-orange-100 bg-white p-5 text-left shadow-sm shadow-orange-950/5 transition hover:-translate-y-1 hover:border-emerald-400 hover:shadow-lg"
-      >
-      <div className="flex items-start justify-between gap-3">
-        {imageSrc ? (
-          <FoodThumb src={imageSrc} alt={food.name} />
-        ) : (
-          <span
-            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-50 to-orange-50 text-3xl"
-            aria-hidden
-          >
-            {food.imageEmoji ?? "🍽️"}
-          </span>
-        )}
-        <span
-          className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-            isVegetable
-              ? "bg-emerald-50 text-emerald-800"
-              : "bg-orange-50 text-orange-800"
-          }`}
-        >
-          {isVegetable ? "野菜" : "果物"}
+        className="absolute inset-0 z-0 cursor-pointer rounded-2xl"
+        aria-labelledby={titleId}
+      />
+      <div className="relative z-10 flex items-start justify-between gap-3">
+        <span className="pointer-events-none">
+          {imageSrc ? (
+            <FoodThumb src={imageSrc} alt={food.name} />
+          ) : (
+            <span
+              className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-50 to-orange-50 text-3xl"
+              aria-hidden
+            >
+              {food.imageEmoji ?? "🍽️"}
+            </span>
+          )}
         </span>
+        <div className="flex items-center gap-2">
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+              isVegetable
+                ? "bg-emerald-50 text-emerald-800"
+                : "bg-orange-50 text-orange-800"
+            }`}
+          >
+            {isVegetable ? "野菜" : "果物"}
+          </span>
+          <FavoriteButton
+            foodName={food.name}
+            pressed={isFavorite}
+            disabled={!favoriteReady}
+            onToggle={onToggleFavorite}
+            className="shadow-sm ring-1 ring-stone-200"
+          />
+        </div>
       </div>
-      <h2 className="mt-4 font-serif text-2xl text-stone-900">{food.name}</h2>
-      <p className="mt-2 text-xs font-medium text-emerald-800">
+      <h2
+        id={titleId}
+        className="pointer-events-none relative z-10 mt-4 font-serif text-2xl text-stone-900"
+      >
+        {food.name}
+      </h2>
+      <p className="pointer-events-none relative z-10 mt-2 text-xs font-medium text-emerald-800">
         主な産地：{food.prefectures.join("・")}
       </p>
-      <p className="mt-3 flex-1 text-sm leading-6 text-stone-600">
+      <p className="pointer-events-none relative z-10 mt-3 flex-1 text-sm leading-6 text-stone-600">
         {food.description}
       </p>
-      <div className="mt-4 flex flex-wrap gap-1.5">
+      <div className="pointer-events-none relative z-10 mt-4 flex flex-wrap gap-1.5">
         {food.months.map((value) => (
           <span
             key={value}
@@ -341,17 +515,22 @@ function FoodCard({
           </span>
         ))}
       </div>
-      </button>
     </article>
   );
 }
 
 function FoodDetailModal({
   food,
+  isFavorite,
+  favoriteReady,
   onClose,
+  onToggleFavorite,
 }: {
   food: Food;
+  isFavorite: boolean;
+  favoriteReady: boolean;
   onClose: () => void;
+  onToggleFavorite: () => void;
 }) {
   const isVegetable = food.category === "vegetable";
   const imageSrc = getFoodImageSrc(food);
@@ -386,14 +565,23 @@ function FoodDetailModal({
         className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute top-4 right-4 z-20 rounded-full bg-white/90 p-2 text-stone-500 shadow-sm hover:bg-white hover:text-stone-700"
-          aria-label="詳細を閉じる"
-        >
-          <ClearIcon />
-        </button>
+        <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+          <FavoriteButton
+            foodName={food.name}
+            pressed={isFavorite}
+            disabled={!favoriteReady}
+            onToggle={onToggleFavorite}
+            className="shadow-sm ring-1 ring-stone-200"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full bg-white/90 p-2 text-stone-500 shadow-sm hover:bg-white hover:text-stone-700"
+            aria-label="詳細を閉じる"
+          >
+            <ClearIcon />
+          </button>
+        </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
         {imageSrc ? (
@@ -412,7 +600,7 @@ function FoodDetailModal({
           </div>
         )}
 
-        <div className="flex items-start justify-between gap-3 pr-8">
+        <div className="flex items-start justify-between gap-3 pr-24">
           <h2 id={titleId} className="font-serif text-3xl text-stone-900">
             {food.name}
           </h2>
