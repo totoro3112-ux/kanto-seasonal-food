@@ -34,7 +34,7 @@ export const foods: Food[] = [
     description:
       "埼玉県深谷市の冬ねぎ。軟白栽培で甘みとやわらかさがあり、鍋やすき焼きの定番です。",
     image: "/images/fukaya-negi.png",
-    youtubeId: "dIVWvWVZ3kI",
+    youtubeId: "U5acvEc6wJo",
   },
   {
     id: "tochiotome",
@@ -45,7 +45,7 @@ export const foods: Food[] = [
     description:
       "栃木県を代表するいちご。果肉がしっかりして甘酸のバランスがよく、贈答用にも人気です。",
     image: "/images/tochiotome.png",
-    youtubeId: "jk7iFkGfgKo",
+    youtubeId: "F3LrGvpYN8M",
   },
   {
     id: "boshu-biwa",
@@ -56,7 +56,7 @@ export const foods: Food[] = [
     description:
       "南房総の初夏の味覚。果皮が薄く果汁が多い高級びわで、旬が短いのが特徴です。",
     image: "/images/boshu-biwa.png",
-    youtubeId: "gcP4305TBzA",
+    youtubeId: "-TSxWSKIXIg",
   },
   {
     id: "chiba-peanut",
@@ -67,7 +67,7 @@ export const foods: Food[] = [
     description:
       "全国有数の産地・千葉の落花生。秋の茹で落花生は、香ばしさとほくほく感が楽しめます。",
     image: "/images/chiba-peanut.png",
-    youtubeId: "MlA5jYAZ3vw",
+    youtubeId: "SF3YyFAeJUg",
   },
   {
     id: "komatsuna",
@@ -78,7 +78,7 @@ export const foods: Food[] = [
     description:
       "江戸川区小松川が名前の由来。冬に甘みが増す、関東の代表的な葉物野菜です。",
     image: "/images/komatsuna.png",
-    youtubeId: "HAQ-K7SOjXY",
+    youtubeId: "jeaBwtvd_CM",
   },
   {
     id: "hokota-melon",
@@ -89,7 +89,7 @@ export const foods: Food[] = [
     description:
       "メロン産地として知られる茨城県鉾田市。初夏に甘みの乗った果実が出回ります。",
     image: "/images/hokota-melon.png",
-    youtubeId: "sG8Va4xuydg",
+    youtubeId: "46P-ICGe0Zo",
   },
   {
     id: "shimonita-negi",
@@ -100,7 +100,7 @@ export const foods: Food[] = [
     description:
       "群馬県下仁田町の太いねぎ。加熱するととろける甘さになり、ねぎ鍋に最適です。",
     image: "/images/shimonita-negi.png",
-    youtubeId: "uYk_LBKiOpE",
+    youtubeId: "jrPfcGCSGM0",
   },
   {
     id: "miura-daikon",
@@ -111,7 +111,7 @@ export const foods: Food[] = [
     description:
       "三浦半島の冬大根。大きくて水分が多く、おでんやぶり大根に向きます。",
     image: "/images/miura-daikon.png",
-    youtubeId: "__ul-JCdOhA",
+    youtubeId: "eqMNbisNcxQ",
   },
   {
     id: "kasumigaura-renkon",
@@ -122,7 +122,7 @@ export const foods: Food[] = [
     description:
       "霞ヶ浦周辺が主産地。穴が小さく肉厚で、煮物でも形が崩れにくいれんこんです。",
     image: "/images/kasumigaura-renkon.png",
-    youtubeId: "Xoi7dNVG0oM",
+    youtubeId: "JwJ7OblY0Fg",
   },
   {
     id: "tomisato-suika",
@@ -133,7 +133,7 @@ export const foods: Food[] = [
     description:
       "千葉県富里市の初夏すいか。大玉でシャリ感があり、夏の訪れを感じさせます。",
     image: "/images/tomisato-suika.png",
-    youtubeId: "T2d0cUPJDuM",
+    youtubeId: "xXBCh20AKYM",
   },
   {
     id: "gunma-cabbage",
@@ -166,7 +166,7 @@ export const foods: Food[] = [
     description:
       "貯蔵して甘みを引き出した秋冬の芋。焼き芋や干しいもでも親しまれます。",
     image: "/images/ibaraki-sweet-potato.png",
-    youtubeId: "kE2EJJbxiKs",
+    youtubeId: "Mrbzc16aDMc",
   },
   {
     id: "shonan-gold",
@@ -177,7 +177,7 @@ export const foods: Food[] = [
     description:
       "神奈川生まれの柑橘。爽やかな香りとほろ苦さが特徴で、春先に出回ります。",
     image: "/images/shonan-gold.png",
-    youtubeId: "WUlDf-LolfI",
+    youtubeId: "hNr4tchIH8k",
   },
 
   // --- 新規追加食材 (20種) ---
@@ -190,7 +190,7 @@ export const foods: Food[] = [
     description:
       "群馬県生まれの大粒いちご。上品な甘みと適度な酸味があり、春先（3月＝弥生）以降も味が落ちにくいのが魅力です。",
     image: "/images/yayoi-hime.png",
-    youtubeId: "ODOdW1ieJ8k",
+    youtubeId: "PHp_y2zGYDc",
   },
   {
     id: "tsumagoi-cabbage",
@@ -212,7 +212,7 @@ export const foods: Food[] = [
     description:
       "深谷・本庄など県北を中心に全国トップクラスの産出額を誇ります。冬場は花蕾が引き締まり特に甘みが増します。",
     image: "/images/saitama-broccoli.png",
-    youtubeId: "zrifkNPanl4",
+    youtubeId: "D3QtXedqaHU",
   },
   {
     id: "tokyo-udo",
@@ -223,7 +223,7 @@ export const foods: Food[] = [
     description:
       "立川市などで地下室（ムロ）を使って太陽光を遮り育てる高級江戸東京野菜。真っ白で柔らかく、シャキッとした歯ごたえと爽やかな香味が特徴です。",
     image: "/images/tokyo-udo.png",
-    youtubeId: "fD4OI4FdV74",
+    youtubeId: "OM8LSaV4nFI",
   },
   {
     id: "ibaraki-chestnut",
@@ -234,7 +234,7 @@ export const foods: Food[] = [
     description:
       "栽培面積・生産量ともに日本一を誇る茨城の栗。ほくほくとした風味で栗ご飯や和菓子・洋菓子に広く親しまれています。",
     image: "/images/ibaraki-chestnut.png",
-    youtubeId: "f4fzFBwpwEc",
+    youtubeId: "40yxTi8VVcU",
   },
   {
     id: "ibaraki-hakusai",
@@ -245,7 +245,7 @@ export const foods: Food[] = [
     description:
       "八千代町や坂東市などを中心とした全国屈指の白菜王国。霜に当たることで葉がやわらかく甘みが増し、鍋料理に欠かせません。",
     image: "/images/ibaraki-hakusai.png",
-    youtubeId: "LH2VNrsXm8k",
+    youtubeId: "k-xnMzY4P6U",
   },
   {
     id: "chosei-tomato",
@@ -277,7 +277,7 @@ export const foods: Food[] = [
     description:
       "相模湾からの温暖な潮風と日当たりに恵まれた小田原・湯河原の温州みかん。甘味と爽やかな酸味が心地よい秋冬の味覚です。",
     image: "/images/odawara-mikan.png",
-    youtubeId: "o00BPoQNSQk",
+    youtubeId: "nRwAX1ud_mU",
   },
   {
     id: "kamakura-yasai",
@@ -299,6 +299,7 @@ export const foods: Food[] = [
     description:
       "全国トップクラスの出荷量を誇る栃木のニラ。一番つみの冬ニラは肉厚でやわらかく、強い香りと甘みがあります。",
     image: "/images/tochigi-nira.png",
+    youtubeId: "vCcOuVgBu4o",
   },
   {
     id: "sayama-cha",
@@ -320,6 +321,7 @@ export const foods: Food[] = [
     description:
       "赤城山麓や沼田エリアなどで栽培される夏のビールのお供。鮮度を保つため早朝に収穫され、風味豊かで甘みの強いのが特徴です。",
     image: "/images/edamame-gunma.png",
+    youtubeId: "44fNNVMYYko",
   },
   {
     id: "tama-grape",
@@ -380,6 +382,7 @@ export const foods: Food[] = [
     description:
       "埼玉・越谷で作られる伝統の千住系長ねぎ。身が引き締まっていて煮崩れしにくく、料亭や和食店でも珍重される極上品です。",
     image: "/images/koshigaya-negi.png",
+    youtubeId: "z4tOxIrkYmg",
   },
   {
     id: "ibaraki-fig",
